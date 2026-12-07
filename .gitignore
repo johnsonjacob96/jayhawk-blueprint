@@ -6,3 +6,5 @@ rebuild/web/data.js
 _site/
 .wrangler/
 node_modules/
+
+rebuild/web/audit-data.js

@@ -8,7 +8,7 @@ def main():
     out = ROOT/'_site'
     if out.exists(): shutil.rmtree(out)
     out.mkdir()
-    for name in ('index.html', 'styles.css', 'app.js', 'data.js'):
+    for name in ('index.html', 'styles.css', 'app.js', 'data.js', 'audit-data.js'):
         shutil.copy2(ROOT/name, out/name)
     for name in ('assets', 'legacy'):
         shutil.copytree(ROOT/name, out/name)

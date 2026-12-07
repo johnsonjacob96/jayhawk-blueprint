@@ -2,6 +2,40 @@
 
 Kansas-specific college basketball evaluation with an empty starting roster. Current evidence: 2026–27. Planning horizon: 2027–28. The owner explicitly chose **zero assumed returners** on 2026-11-13; evaluate the whole national pool, not only announced transfers.
 
+## Original-model audit dashboard — 2026-12-07
+
+Open `/#audit` on either public host. The first saved repository app (`3648246`, May 12, 2026) and the downloaded `jayhawk_blueprint.html` are byte-identical. Its Synergy imports, box-score inputs, position engine, roster needs, manual overrides and weights remain untouched. This release adds evaluation and eligibility filtering; it does not retrain or replace the scouting model.
+
+`freeze_legacy.cjs` runs the archived app in a clean browser with HTTP requests blocked and saves `legacy-frozen.json`. Of 2,253 players, 1,255 scores change during the original initialization; use displayed grades as primary, with embedded grades selectable. Both Finley Bizjack and Juke Harris display 73; embedded scores are 68 and 77. Bizjack is tied for #18 of 45 available portal players, which supports the remembered top-20 placement; the national-pool rank is a different comparison. Harris tying him still does not support the remembered ordering between the two. No earlier distinct source was found in the repository or downloaded copy.
+
+`audit_legacy.py` matches original names AND origin teams to 2025–26 CBBD identities, then uses same-provider ID plus matching name for 2026–27 outcomes. On December 7: 1,442 origin matches and 1,089 observed current results, median nine games. Missing/non-DI/recruit/ambiguous records remain unknown, not failures. Primary analysis has no current-minute floor. Original eligibility does not restrict the audit.
+
+Results: overall original-grade Spearman correlation with current CBBD PORPAG 0.1932. Among the same 604 players with saved BPM, grade correlation 0.3312 versus BPM 0.3945; paired bootstrap difference −0.0633, exploratory 95% interval [−0.1210, −0.0032]. This interval ignores shared-team clustering. The original top group (including cutoff ties) averages 2.46 PORPAG versus 1.68 for the evaluated pool. There is signal, but no demonstrated improvement over the simple prior-production baseline. This tests national current offensive production, not Kansas-specific success or final-season outcomes.
+
+Dashboard defaults to the original available-portal board. Saved-board rank includes unobserved players; outcome rank and accuracy grades are computed inside the selected matched cohort; search/verdict filters never renormalize them. Ties use midpoint percentiles and shared competition ranks. A/B/C/D/F = absolute rank-percentile error ≤10/20/30/40/>40. Summary letter uses mean absolute error. Hits mean the same lower-30% / middle-40% / upper-30% tier; low/low counts. Grade and tier hit are distinct diagnostics. Thresholds are explicit product choices, not calibrated probabilities. All-observed result C, 29.6-point mean error, 39% tier hits; other pools produce different assessments. Alternate outcomes: PPG, win shares/40 and minutes share. Both example cards use the same rules as everyone else.
+
+The original corpus contains 83 minute totals exceeding 60 per listed game on average and 277 turnover entries on a 0–1 scale compared with a scoring benchmark of 15. These apparent input problems are retained, documented and not repaired inside the retrospective test.
+
+Reproduce (Playwright needed only to re-extract frozen grades):
+
+```sh
+NODE_PATH=/path/to/global/node_modules node rebuild/freeze_legacy.cjs
+python3 rebuild/fetch_national.py --season 2026
+python3 rebuild/fetch_national.py --season 2027 --refresh
+python3 rebuild/fetch_rosters.py --season 2027
+python3 rebuild/audit_legacy.py --as-of 2026-12-07
+```
+
+Private detailed report: `rebuild/data/legacy-audit/report.json`. Public derived results: `audit-data.js`. The daily job refreshes outcomes and the dashboard while retaining the frozen original grades. Original statistics are not replaced by current inputs.
+
+## Eligibility policy — projected remaining eligibility
+
+Owner chose projected eligibility with exceptions flagged. The public recruiting pool contains only `projected_remaining` / documented `confirmed_remaining`; December 7 build: 4,417 included, 550 uncertain, 99 projected exhausted out of 5,066 source records. Current roster assumptions remain empty. Saved browser selections outside the active pool are retained in storage, not silently erased.
+
+`blueprint/eligibility.py` combines class, same-identity observed career and CBBD roster start season, with a date-of-birth clock when provided. CBBD's `endSeason` means last observed roster season, NOT remaining eligibility. Do not automatically subtract class from four: under the [NCAA transition rules](https://www.ncaa.org/eligibility-center/division-i-and-division-ii-age-based-eligibility-rules/), eligible incumbents can use the more favorable old or age-based route. A senior can project another season when prior-year eligibility and the five-year window support it. Birth-date coverage is sparse; flags explicitly state this assumption. An older observed career is not reset by transferring or a junior label. Unverified extensions/court rulings are not assumed. Graduate/missing-class and unsupported senior cases remain uncertain.
+
+These are career-window projections, not certification of academics, amateurism, transfer requirements or recruiting availability. Individual corrections can be supplied in `rebuild/eligibility-overrides.json`, keyed by source player ID, with name, target season, status, dated source URL and rationale. The roster metadata costs one additional daily CBBD request; team-directory bootstrap is cached. Current predictor weights remain unchanged.
+
 ## Current model — v0.4.0
 
 The live production predictor now uses **CBBD only**, independently of Torvik inputs. Torvik still supplies KU historical resemblance, the board universe and the separately labeled current-quality filter. SportsDataverse NCAA league-wide RAPM provides a second, retrospective impact view. These providers may share underlying game data; they are not independent statistical replications.

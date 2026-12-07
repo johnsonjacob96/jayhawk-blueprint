@@ -6,7 +6,7 @@ REPO=ROOT.parent
 legacy=REPO/'legacy/index.html'
 if not legacy.exists():
  legacy.parent.mkdir(exist_ok=True);shutil.copy2(REPO/'index.html',legacy)
-for name in ['index.html','styles.css','app.js','data.js']:
+for name in ['index.html','styles.css','app.js','data.js','audit-data.js']:
  shutil.copy2(ROOT/'web'/name,REPO/name)
 shutil.copytree(ROOT/'web/assets',REPO/'assets',dirs_exist_ok=True)
 # Dated model grades are durable even when CI caches and source artifacts expire.

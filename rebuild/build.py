@@ -4,7 +4,7 @@ import argparse, hashlib, json, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from blueprint.model import parse,evaluate,VERSION,SUCCESS_SEASONS,ROLES,LABELS,distribution,percentile
-from blueprint import independent as I, external as E
+from blueprint import independent as I, external as E, eligibility as EL
 ROOT=Path(__file__).resolve().parent
 
 def main():
@@ -77,22 +77,26 @@ def main():
                   'rapm_seasons':sorted({p['external_impact']['season'] for p in players if p['external_impact']}),
                   'national':{k:json.loads((ROOT/f'data/cbbd/national/{args.season}/{k}.meta.json').read_text()) for k in ['players','teams','ratings']},
                   'rapm_availability':json.loads((E.ROOT/'availability.json').read_text()) if (E.ROOT/'availability.json').exists() else None}
+    eligibility_summary=EL.apply(players,seasons,matches,args.season)
+    national_players=players
+    players=[p for p in players if p['eligibility_detail']['status'] in ['projected_remaining','confirmed_remaining']]
     source_audit['external_files']={p.name:json.loads(p.read_text()) for p in E.ROOT.glob('*.meta.json')}
     manifest={str(p.relative_to(ROOT/'data')):json.loads(p.read_text())['sha256'] for p in (ROOT/'data').glob('raw/*.meta.json')}
     for y in [args.season-1,args.season]:
         manifest.update({str(p.relative_to(ROOT/'data')):json.loads(p.read_text())['sha256'] for p in (ROOT/f'data/cbbd/national/{y}').glob('*.meta.json')})
     manifest.update({str(p.relative_to(ROOT/'data')):json.loads(p.read_text())['sha256'] for p in E.ROOT.glob('*.meta.json')})
+    manifest['eligibility/rosters']=eligibility_summary['roster_source']['sha256']
     source_audit['input_manifest']=manifest
     source_fingerprint=hashlib.sha256(json.dumps(manifest,sort_keys=True).encode()).hexdigest()
     source_audit['input_sha256']=source_fingerprint
     result={'version':VERSION,'as_of':args.as_of,'season':args.season,'target_season':args.season+1,
-            'outcomes':outcome_summary,'source_audit':source_audit,
+            'outcomes':outcome_summary,'source_audit':source_audit,'eligibility_summary':eligibility_summary,'national_count':len(national_players),
             'history_seasons':[y for y in years if y<args.season],
             'source':meta,'players':players,'profiles':profiles,'roles':ROLES,'labels':LABELS,
             'teams':len(set(p['team'] for p in players)),
             'limits':['Model selected with chronological full-season checks; not an independent test. November forecasts remain experimental.',
                       'KU grade = 80% projected production percentile + 20% role resemblance; a preference index, not a success probability.',
-                      'Current roster is empty by design; eligibility and portal status are unverified.',
+                      'Pool includes projected remaining eligibility; individual exceptions need verification. Portal status remains unverified.',
                       'Box-score defensive proxies do not measure scheme execution or film traits.']}
     out=ROOT/'web';out.mkdir(exist_ok=True)
     payload=json.dumps(result,separators=(',',':'),allow_nan=False).replace('</','<\\/')
@@ -100,7 +104,7 @@ def main():
     history=ROOT/'data/grades';history.mkdir(exist_ok=True)
     compact={'as_of':args.as_of,'version':VERSION,'source_hash':source_fingerprint,'input_manifest':manifest,
              'outcome_model_hash':outcome_summary['model_sha256'],
-             'players':[{k:p[k] for k in ['id','name','team','fit','grade','quality','confidence','impact','projection','external_impact']} for p in players]}
+             'players':[{k:p[k] for k in ['id','name','team','fit','grade','quality','confidence','impact','projection','external_impact','eligibility_detail']} for p in national_players]}
     (history/f'{args.as_of}-{source_fingerprint[:10]}-v{VERSION}-{outcome_summary["model_sha256"][:8]}.json').write_text(json.dumps(compact))
     print(json.dumps({'players':len(players),'teams':result['teams'],'profiles':{k:p['count'] for k,p in profiles.items()},'output':str(out/'index.html')},indent=2))
 if __name__=='__main__':main()

@@ -32,7 +32,7 @@ jobs:
       - name: Stage public assets only
         run: |
           mkdir -p _site
-          cp index.html styles.css app.js data.js _site/
+          cp index.html styles.css app.js data.js audit-data.js _site/
           cp -R assets legacy _site/
       - uses: actions/upload-pages-artifact@v3
         with:
