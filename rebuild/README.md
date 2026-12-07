@@ -8,7 +8,7 @@ Open `/#audit` on either public host. The first saved repository app (`3648246`,
 
 `freeze_legacy.cjs` runs the archived app in a clean browser with HTTP requests blocked and saves `legacy-frozen.json`. Of 2,253 players, 1,255 scores change during the original initialization; use displayed grades as primary, with embedded grades selectable. Both Finley Bizjack and Juke Harris display 73; embedded scores are 68 and 77. Bizjack is tied for #18 of 45 available portal players, which supports the remembered top-20 placement; the national-pool rank is a different comparison. Harris tying him still does not support the remembered ordering between the two. No earlier distinct source was found in the repository or downloaded copy.
 
-`audit_legacy.py` matches original names AND origin teams to 2025–26 CBBD identities, then uses same-provider ID plus matching name for 2026–27 outcomes. On December 7: 1,442 origin matches and 1,089 observed current results, median nine games. Missing/non-DI/recruit/ambiguous records remain unknown, not failures. Primary analysis has no current-minute floor. Original eligibility does not restrict the audit.
+`audit_legacy.py` matches original names AND origin teams to 2025–26 CBBD identities, then uses same-provider ID plus matching name for 2026–27 outcomes. On December 7: 1,442 origin matches and 1,089 observed current results, median nine games. Missing/non-DI/recruit/ambiguous records remain unknown, not failures. Primary analysis has no current-minute floor. The visible audit list defaults to projected 2027–28 remaining eligibility; the historical ranks and summary assessments still use the full selected comparison cohort. An explicit all-statuses option permits full historical review.
 
 Results: overall original-grade Spearman correlation with current CBBD PORPAG 0.1932. Among the same 604 players with saved BPM, grade correlation 0.3312 versus BPM 0.3945; paired bootstrap difference −0.0633, exploratory 95% interval [−0.1210, −0.0032]. This interval ignores shared-team clustering. The original top group (including cutoff ties) averages 2.46 PORPAG versus 1.68 for the evaluated pool. There is signal, but no demonstrated improvement over the simple prior-production baseline. This tests national current offensive production, not Kansas-specific success or final-season outcomes.
 
@@ -23,6 +23,7 @@ NODE_PATH=/path/to/global/node_modules node rebuild/freeze_legacy.cjs
 python3 rebuild/fetch_national.py --season 2026
 python3 rebuild/fetch_national.py --season 2027 --refresh
 python3 rebuild/fetch_rosters.py --season 2027
+python3 rebuild/build.py --season 2027 --as-of 2026-12-07
 python3 rebuild/audit_legacy.py --as-of 2026-12-07
 ```
 
@@ -196,3 +197,9 @@ The national ridge model remains unchanged. Incoming KU estimates receive `sum(a
 Shrinkage strengths 5/10/25/50/100 were compared using chronological checks for destination seasons 2020–2026. Each fold trains the national model and KU residuals using earlier outcomes only. Across 15 checked KU transfers, the selected adjustment reduced MAE 1.1668 → 1.1136 and RMSE 1.3636 → 1.2280; overprediction bias fell 0.8714 → 0.5130. Pooled cross-year rank correlation worsened 0.6536 → 0.3821 as annual offsets changed. These same checks selected the strength, so **this is exploratory tuning evidence, not an independent test**. The sample is too small for reliable trait-specific KU effects. A recheck of the original broad KU intercept/skill-interaction candidate over 2020–2026 still did not pass the selection gate; it remains disabled.
 
 The earlier 2024–2026 national-model test is retained and labeled as applying to the base model only, excluding this new calibration. Final national fitting and KU calibration use all matched outcomes through 2026; nothing is permanently held out. `train_outcomes.py` reproduces both artifacts. Daily refresh uses the exported calibration without NumPy or model retraining. Model version and coefficient hash distinguish old percentile histories from new match histories; do not interpret that version break as player improvement/decline.
+
+### Eligibility on the results list
+
+The results dashboard and its CSV now default to projected remaining eligibility, matching the recruiting board. Exhausted, uncertain and unmatched records are hidden; row-level status, class, basis and exceptions are visible. “All players · historical audit” restores the complete historical results list. Hiding players does not renumber original ranks or recompute the historical summary grades. Example cards honor the eligibility filter.
+
+`build.py` writes the current board’s exact projections to a private `data/eligibility/current.json` index keyed by unique CBBD athlete ID. The audit also verifies the current name, team, target season, date and input hashes. Missing/ambiguous identities stay uncertain; a stale projection snapshot blocks audit publication. This uses existing projections and does not change eligibility rules or model weights.

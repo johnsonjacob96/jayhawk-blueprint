@@ -1,6 +1,6 @@
 import unittest
-from audit_legacy import ranks,correlation,summarize,join_origins
-from blueprint.eligibility import project
+from audit_legacy import ranks,correlation,summarize,join_origins,current_eligibility
+from blueprint.eligibility import project,audit_index
 class AuditTests(unittest.TestCase):
  def test_ranks_preserve_ties(self):
   self.assertEqual(ranks([5,1,5,9]),[1.5,0,1.5,3]);self.assertEqual(correlation([1,2,3],[3,2,1]),-1)
@@ -13,6 +13,20 @@ class AuditTests(unittest.TestCase):
   season={'players':[{'name':'Same Name','teamId':2,'athleteId':5}],'ratings':{1:{'team':'Kansas'},2:{'team':'Duke'}}}
   directory=[{'id':1,'school':'Kansas','mascot':'Jayhawks','displayName':'Kansas Jayhawks'}]
   self.assertEqual(join_origins(players,season,directory),{})
+class AuditEligibilityTests(unittest.TestCase):
+ def test_reuses_projection_only_for_same_player_team_and_target(self):
+  detail={'status':'projected_remaining','target_season':2028,'remaining_after_current':1,'flags':[]}
+  p={'id':'torvik1','class':'Jr','eligibility_detail':detail}
+  c={'athleteId':10,'teamId':7,'name':'One Player'}
+  index=audit_index([p],{'torvik1':c})
+  self.assertEqual(current_eligibility(c,index,2028)['eligibility_detail'],detail)
+  for wrong in [{**c,'teamId':8},{**c,'name':'Another Player'},{**c,'athleteId':11}]:
+   self.assertEqual(current_eligibility(wrong,index,2028)['eligibility_detail']['status'],'uncertain')
+  self.assertEqual(current_eligibility(c,index,2029)['eligibility_detail']['status'],'uncertain')
+ def test_ambiguous_id_does_not_inherit_eligibility(self):
+  p={'id':'one','class':'Jr','eligibility_detail':{'status':'projected_remaining'}}
+  c={'athleteId':10,'teamId':7,'name':'One Player'}
+  self.assertEqual(audit_index([p],{'one':c,'two':c}),{})
 class EligibilityTests(unittest.TestCase):
  def player(self,year='Jr'):return {'id':'1','name':'One','class':year}
  def test_underclass_projection(self):

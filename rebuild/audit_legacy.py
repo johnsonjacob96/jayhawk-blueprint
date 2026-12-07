@@ -73,10 +73,25 @@ def paired_bootstrap(rows,baseline='bpm',repetitions=1000):
          'interval':[rounded(draws[int(.025*len(draws))]),rounded(draws[int(.975*len(draws))])],
          'bootstrap_repetitions':len(draws),'interval_note':'Exploratory player-resampled 95% interval; does not account for shared teams or later season changes.'}
 
+def current_eligibility(player,index,target_season):
+ row=index.get(str(player['athleteId']))
+ if (row and row['team_id']==player['teamId'] and I.name_key(row['name'])==I.name_key(player['name'])
+     and row['eligibility_detail']['target_season']==target_season):
+  return {'current_class':row['class'],'eligibility_detail':row['eligibility_detail']}
+ return {'current_class':None,'eligibility_detail':{'status':'uncertain','target_season':target_season,
+         'remaining_after_current':None,'basis':'No unique current name-and-team eligibility match',
+         'flags':['Remaining eligibility needs individual verification.']}}
+
 def main():
  ap=argparse.ArgumentParser();ap.add_argument('--as-of',required=True);a=ap.parse_args()
  frozen=json.loads((ROOT/'legacy-frozen.json').read_text());origin=I.load(2026);current=I.load(2027)
  directory=json.loads((ROOT/'data/legacy-audit/teams.json').read_text());matches=join_origins(frozen['players'],origin,directory)
+ eligibility=json.loads((ROOT/'data/eligibility/current.json').read_text())
+ expected_players=json.loads((ROOT/'data/cbbd/national/2027/players.meta.json').read_text())['sha256']
+ expected_rosters=json.loads((ROOT/'data/cbbd/rosters/2027/meta.json').read_text())['sha256']
+ if (eligibility['season']!=2027 or eligibility['as_of']!=a.as_of
+     or eligibility['players_sha256']!=expected_players or eligibility['rosters_sha256']!=expected_rosters):
+  raise ValueError('Eligibility snapshot is stale; rebuild the current board before its audit')
  future=I.unique_players(current);rows=[];missing=[]
  for p in frozen['players']:
   o=matches.get(p['id']);q=future.get(o['athleteId']) if o else None
@@ -86,7 +101,7 @@ def main():
   else:reason=None
   if reason:missing.append({'name':p['name'],'team':p['team'],'grade':p['fit'],'reason':reason});continue
   conference=origin['ratings'].get(q['teamId']);gap=origin['conferences'][conference['conference']]-origin['conferences'][o['league']] if conference else None
-  rows.append({**p,'athlete_id':o['athleteId'],'prior_team':o['team'],'current_team':q['team'],'actual':q['m']['porpag'],
+  rows.append({**p,**current_eligibility(q,eligibility['players'],2028),'athlete_id':o['athleteId'],'prior_team':o['team'],'current_team':q['team'],'actual':q['m']['porpag'],
                'prior_porpag':o['m']['porpag'],'transfer':o['teamId']!=q['teamId'],'step_up':o['teamId']!=q['teamId'] and gap is not None and gap>=5,
                'competition_gap':rounded(gap),'games':q['games'],'minutes':q['minutes'],'minutes_share':q['m']['minute_share'],
                'ppg':rounded(q['points']/q['games']),'points100':rounded(q['m']['points100']),
@@ -102,6 +117,7 @@ def main():
          'at_least_100_minutes':[r for r in rows if r['minutes']>=100 and r['games']>=5]}
  report={'as_of':a.as_of,'input_season':2026,'outcome_season':2027,'frozen_model':{k:v for k,v in frozen.items() if k!='players'},
          'original_pool':[{k:p[k] for k in ['id','fit','embedded_fit','portal','available_portal']} for p in frozen['players']],
+         'eligibility':{'target_season':2028,'counts':dict(collections.Counter(p['eligibility_detail']['status'] for p in rows)),'default_filter':'projected_remaining','source_as_of':eligibility['as_of']},
          'input_checks':input_checks,'coverage':{'original_players':len(frozen['players']),'origin_matches':len(matches),'observed_outcomes':len(rows),
                      'missing_reasons':dict(collections.Counter(p['reason'] for p in missing)),
                      'manual_overrides_observed':sum(r['manual'] for r in rows),'median_games':median(r['games'] for r in rows)},
@@ -116,10 +132,10 @@ def main():
                    'A 0–99 scouting grade was not a forecast in PORPAG units; no misleading grade-minus-PORPAG error or probability accuracy is computed.',
                    'Unmatched, non-DI and unobserved players remain unknown, never zeroes. Primary observed-outcome analysis has no destination minutes floor.',
                    'Current source aggregates can include corrections since games were played. Identity and coverage exclusions can bias observed results.',
-                   'Future eligibility does not filter the retrospective evaluation; it only restricts the recruiting pool.',
+                   'Eligibility filters the visible list by default; historical ranking accuracy and saved ranks retain the full selected cohort.',
                    'Prior CBBD PORPAG baseline is reconstructed from a later archived source; saved BPM is the actual original-input baseline.']}
  out=ROOT/'data/legacy-audit/report.json';out.write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
- public={**report,'players':[{k:r.get(k) for k in ['id','available_portal','name','prior_team','current_team','fit','embedded_fit','bpm','quality','ku_fit','translation','actual','games','minutes','ppg','transfer','step_up','manual','portal','true_shooting','minutes_share','win_shares_per40']} for r in report['players']]}
+ public={**report,'players':[{k:r.get(k) for k in ['id','available_portal','current_class','eligibility_detail','name','prior_team','current_team','fit','embedded_fit','bpm','quality','ku_fit','translation','actual','games','minutes','ppg','transfer','step_up','manual','portal','true_shooting','minutes_share','win_shares_per40']} for r in report['players']]}
  (ROOT/'web/audit-data.js').write_text('window.BLUEPRINT_AUDIT='+json.dumps(public,separators=(',',':'),allow_nan=False).replace('</','<\\/')+';\n')
  print(json.dumps({'coverage':report['coverage'],'groups':{k:v['metrics'].get('fit') for k,v in report['groups'].items()},'baseline':report['paired_baseline_checks']},indent=2))
 if __name__=='__main__':main()

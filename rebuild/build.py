@@ -78,6 +78,12 @@ def main():
                   'national':{k:json.loads((ROOT/f'data/cbbd/national/{args.season}/{k}.meta.json').read_text()) for k in ['players','teams','ratings']},
                   'rapm_availability':json.loads((E.ROOT/'availability.json').read_text()) if (E.ROOT/'availability.json').exists() else None}
     eligibility_summary=EL.apply(players,seasons,matches,args.season)
+    audit_eligibility={'as_of':args.as_of,'season':args.season,
+                       'players_sha256':source_audit['national']['players']['sha256'],
+                       'rosters_sha256':eligibility_summary['roster_source']['sha256'],
+                       'players':EL.audit_index(players,matches)}
+    eligibility_folder=ROOT/'data/eligibility';eligibility_folder.mkdir(exist_ok=True)
+    (eligibility_folder/'current.json').write_text(json.dumps(audit_eligibility))
     national_players=players
     players=[p for p in players if p['eligibility_detail']['status'] in ['projected_remaining','confirmed_remaining']]
     source_audit['external_files']={p.name:json.loads(p.read_text()) for p in E.ROOT.glob('*.meta.json')}

@@ -74,3 +74,14 @@ def apply(players,seasons,current_matches,season):
  return {'target_season':season+1,'policy':'Projected remaining eligibility only; exceptions flagged; uncertain/exhausted excluded.',
          'counts':dict(Counter(p['eligibility_detail']['status'] for p in players)),
          'roster_source':json.loads((folder/'meta.json').read_text()),'rule_url':RULE_URL}
+
+
+def audit_index(players,matches):
+ """Carry the board's exact projections across verified CBBD identities."""
+ records={};counts=Counter(str(c['athleteId']) for c in matches.values())
+ for p in players:
+  c=matches.get(p['id'])
+  if c and counts[str(c['athleteId'])]==1:
+   records[str(c['athleteId'])]={'name':c['name'],'team_id':c['teamId'],
+                               'class':p['class'],'eligibility_detail':p['eligibility_detail']}
+ return records
